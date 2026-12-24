@@ -88,6 +88,23 @@ const isWholeNumber = (value: unknown, min: number, max: number): boolean =>
 	(value as number) >= min &&
 	(value as number) <= max;
 
+// Validates an hour or minute, defaults to 0 when it is not provided
+const getTimeParam = (name: 'hour' | 'minute', value?: number): number => {
+	if (value == null) {
+		console.log(
+			`[INFO] [lambda-cron] ${name} is not provided in params default value is set to 0`
+		);
+		return 0;
+	}
+
+	const max = name == 'hour' ? 23 : 59;
+	if (!isWholeNumber(value, 0, max))
+		throw new Error(
+			`[ERROR] [lambda-cron] Invalid param: ${name} must be a whole number between 0 and ${max}`
+		);
+	return value;
+};
+
 export default class LambdaCronJobs {
 	functions: Functions;
 	service: any;
@@ -216,25 +233,11 @@ export default class LambdaCronJobs {
 	}
 
 	private scheduleDaily(daily: Daily): string {
-		if (!('hour' in daily))
+		if (daily.hour == null)
 			throw new Error('[ERROR] [lambda-cron] Missing param: hour is required for daily schedule');
-		else if (!isWholeNumber(daily.hour, 0, 23))
-			throw new Error(
-				'[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23'
-			);
-		else if (daily.minute != null) {
-			if (!isWholeNumber(daily.minute, 0, 59))
-				throw new Error(
-					'[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59'
-				);
-		} else {
-			console.log(
-				'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
-			);
-		}
 
-		const hours = daily.hour;
-		const minutes = daily?.minute ?? 0;
+		const hours = getTimeParam('hour', daily.hour);
+		const minutes = getTimeParam('minute', daily.minute);
 		return `cron(${minutes} ${hours} * * ? *)`;
 	}
 
@@ -251,29 +254,9 @@ export default class LambdaCronJobs {
 					ALLOWED_DAYS.toString().replaceAll(',', ', ')
 			);
 
-		if (weekly.hour != null) {
-			if (!isWholeNumber(weekly.hour, 0, 23))
-				throw new Error(
-					'[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23'
-				);
-		} else
-			console.log(
-				'[INFO] [lambda-cron] hour is not provided in params default value is set to 0'
-			);
-
-		if (weekly.minute != null) {
-			if (!isWholeNumber(weekly.minute, 0, 59))
-				throw new Error(
-					'[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59'
-				);
-		} else
-			console.log(
-				'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
-			);
-
 		const day = weekly.day.toLowerCase();
-		const hours = weekly?.hour ?? 0;
-		const minutes = weekly?.minute ?? 0;
+		const hours = getTimeParam('hour', weekly.hour);
+		const minutes = getTimeParam('minute', weekly.minute);
 		return `cron(${minutes} ${hours} ? * ${DAYS.get(day)} *)`;
 	}
 
@@ -286,29 +269,9 @@ export default class LambdaCronJobs {
 				'[ERROR] [lambda-cron] Invalid param: day must be a whole number for monthly schedule between 1 and 31'
 			);
 
-		if (monthly.hour != null) {
-			if (!isWholeNumber(monthly.hour, 0, 23))
-				throw new Error(
-					'[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23'
-				);
-		} else
-			console.log(
-				'[INFO] [lambda-cron] hour is not provided in params default value is set to 0'
-			);
-
-		if (monthly.minute != null) {
-			if (!isWholeNumber(monthly.minute, 0, 59))
-				throw new Error(
-					'[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59'
-				);
-		} else
-			console.log(
-				'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
-			);
-
 		const day = monthly.day;
-		const hours = monthly?.hour ?? 0;
-		const minutes = monthly?.minute ?? 0;
+		const hours = getTimeParam('hour', monthly.hour);
+		const minutes = getTimeParam('minute', monthly.minute);
 		return `cron(${minutes} ${hours} ${day} * ? *)`;
 	}
 
@@ -332,29 +295,9 @@ export default class LambdaCronJobs {
 				'[INFO] [lambda-cron] day is not provided in params default value is set to 1st day of the month'
 			);
 
-		if (yearly.hour != null) {
-			if (!isWholeNumber(yearly.hour, 0, 23))
-				throw new Error(
-					'[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23'
-				);
-		} else
-			console.log(
-				'[INFO] [lambda-cron] hour is not provided in params default value is set to 0'
-			);
-
-		if (yearly.minute != null) {
-			if (!isWholeNumber(yearly.minute, 0, 59))
-				throw new Error(
-					'[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59'
-				);
-		} else
-			console.log(
-				'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
-			);
-
 		const day = yearly?.day ?? 1;
-		const hours = yearly?.hour ?? 0;
-		const minutes = yearly?.minute ?? 0;
+		const hours = getTimeParam('hour', yearly.hour);
+		const minutes = getTimeParam('minute', yearly.minute);
 		return `cron(${minutes} ${hours} ${day} ${MONTH} ? *)`;
 	}
 
@@ -373,9 +316,5 @@ export default class LambdaCronJobs {
 				break;
 		}
 		return maxDays;
-	}
-
-	public isLeapYear(year: number): boolean {
-		return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
 	}
 }
