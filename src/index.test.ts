@@ -1,6 +1,6 @@
 /** @format */
 // command : npm run test --silent false --colors
-import { describe } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { BEFORE_PACKAGE_HOOK, CrontType } from './index';
 import LambdaCronJobs from './index';
 
@@ -55,7 +55,7 @@ describe('Simple Validation', () => {
 		);
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		expect(logSpy).toHaveBeenCalledWith(
-			'lambda:cron: No cron job configurations found for stage dev'
+			'[INFO] [lambda-cron] No cron job configurations found for stage dev'
 		);
 	});
 
@@ -63,7 +63,7 @@ describe('Simple Validation', () => {
 		const lambdaCron = getLambdaCronInstance();
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('schedule can not be empty');
+		}).toThrow('[ERROR] [lambda-cron] schedule can not be empty');
 	});
 
 	it('Schedule type is invalid', () => {
@@ -71,7 +71,7 @@ describe('Simple Validation', () => {
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		}).toThrow(
-			'Invalid schedule type: cron can be scheduled with only given types: "interval", "daily", "weekly", "monthly".'
+			'[ERROR] [lambda-cron] Invalid schedule type: cron can be scheduled with only given types: "interval", "daily", "weekly", "monthly", "yearly".'
 		);
 	});
 });
@@ -91,7 +91,7 @@ describe('Interval based schedule', () => {
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		}).toThrow(
-			'Missing param: both "unit", "duration" are required for interval schedule'
+			'[ERROR] [lambda-cron] Missing param: both "unit", "duration" are required for interval schedule'
 		);
 	});
 
@@ -105,7 +105,7 @@ describe('Interval based schedule', () => {
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		}).toThrow(
-			'Missing param: both "unit", "duration" are required for interval schedule'
+			'[ERROR] [lambda-cron] Missing param: both "unit", "duration" are required for interval schedule'
 		);
 	});
 
@@ -120,7 +120,7 @@ describe('Interval based schedule', () => {
 
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: interval unit must be a string');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: interval unit must be a string');
 	});
 
 	it('wrong unit provided', () => {
@@ -135,7 +135,7 @@ describe('Interval based schedule', () => {
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		}).toThrow(
-			'Invalid param: Invalid unit provided. Valid units are: minutes, hours, days'
+			'[ERROR] [lambda-cron] Invalid param: Invalid unit provided. Valid units are: minutes, hours, days'
 		);
 	});
 
@@ -150,7 +150,7 @@ describe('Interval based schedule', () => {
 
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: interval duration must be a number');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: interval duration must be a whole number greater than 0');
 	});
 
 	it('valid schedule cron job for every 20 minutes', () => {
@@ -163,7 +163,7 @@ describe('Interval based schedule', () => {
 			},
 		});
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		expect(logSpy).toHaveBeenCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { unit: 'minutes', duration: 20 }, type: 'interval' },
 		});
@@ -179,7 +179,7 @@ describe('Interval based schedule', () => {
 			},
 		});
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		expect(logSpy).toHaveBeenCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { unit: 'hours', duration: 2 }, type: 'interval' },
 		});
@@ -195,7 +195,7 @@ describe('Interval based schedule', () => {
 			},
 		});
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		expect(logSpy).toHaveBeenCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { unit: 'days', duration: 2 }, type: 'interval' },
 		});
@@ -213,7 +213,7 @@ describe('Daily Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Missing param: hour is required for daily schedule');
+		}).toThrow('[ERROR] [lambda-cron] Missing param: hour is required for daily schedule');
 	});
 
 	it('Invalid param: hour is string', () => {
@@ -225,7 +225,7 @@ describe('Daily Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: hour must be a number be between 0 and 24');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23');
 	});
 
 	it('Invalid param: hour less then 0', () => {
@@ -237,19 +237,19 @@ describe('Daily Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: hour must be a number be between 0 and 24');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23');
 	});
 
-	it('Invalid param: hour greater than 24', () => {
+	it('Invalid param: hour greater than 23', () => {
 		const lambdaCron = getLambdaCronInstance({
 			type: 'daily',
 			params: {
-				hour: 26,
+				hour: 24,
 			},
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: hour must be a number be between 0 and 24');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23');
 	});
 
 	it('Invalid param: minute is string', () => {
@@ -262,7 +262,7 @@ describe('Daily Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: minute must be a number between 0 and 59');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59');
 	});
 
 	it('Invalid param: minute less than 0', () => {
@@ -275,7 +275,7 @@ describe('Daily Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: minute must be a number between 0 and 59');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59');
 	});
 
 	it('Invalid param: minute greater than 59', () => {
@@ -288,7 +288,7 @@ describe('Daily Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: minute must be a number between 0 and 59');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59');
 	});
 
 	it('Valid: minute not provided', () => {
@@ -302,7 +302,7 @@ describe('Daily Schedule', () => {
 
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		expect(logSpy).toHaveBeenCalledWith(
-			'lambda-cron: minute is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
 		);
 	});
 
@@ -317,7 +317,7 @@ describe('Daily Schedule', () => {
 		});
 
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		expect(logSpy).toHaveBeenCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { hour: 2, minute: 30 }, type: 'daily' },
 		});
@@ -335,7 +335,7 @@ describe('Weekly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Missing param: day is required for weekly schedule');
+		}).toThrow('[ERROR] [lambda-cron] Missing param: day is required for weekly schedule');
 	});
 
 	it('Invalid param: day must be string', () => {
@@ -347,7 +347,7 @@ describe('Weekly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: day must be a string');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: day must be a string');
 	});
 
 	it('Invalid param: invalid day passed', () => {
@@ -360,7 +360,7 @@ describe('Weekly Schedule', () => {
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		}).toThrow(
-			'Invalid param: invalid day passed. Allowed values are: sunday, monday, tuesday, wednesday, thursday, friday, saturday'
+			'[ERROR] [lambda-cron] Invalid param: invalid day passed. Allowed values are: sunday, monday, tuesday, wednesday, thursday, friday, saturday'
 		);
 	});
 
@@ -374,7 +374,7 @@ describe('Weekly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: hour must be a number be between 0 and 24');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23');
 	});
 
 	it('Invalid param: hour less then 0', () => {
@@ -387,20 +387,20 @@ describe('Weekly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: hour must be a number be between 0 and 24');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23');
 	});
 
-	it('Invalid param: hour greater than 24', () => {
+	it('Invalid param: hour greater than 23', () => {
 		const lambdaCron = getLambdaCronInstance({
 			type: 'weekly',
 			params: {
 				day: 'sunday',
-				hour: 26,
+				hour: 24,
 			},
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: hour must be a number be between 0 and 24');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23');
 	});
 
 	it('Invalid param: minute is string', () => {
@@ -414,7 +414,7 @@ describe('Weekly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: minute must be a number between 0 and 59');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59');
 	});
 
 	it('Invalid param: minute less than 0', () => {
@@ -428,7 +428,7 @@ describe('Weekly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: minute must be a number between 0 and 59');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59');
 	});
 
 	it('Invalid param: minute greater than 59', () => {
@@ -442,7 +442,7 @@ describe('Weekly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: minute must be a number between 0 and 59');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59');
 	});
 
 	it('Valid: hour and minute not provided', () => {
@@ -457,12 +457,12 @@ describe('Weekly Schedule', () => {
 
 		expect(logSpy.mock.calls).toHaveLength(3);
 		expect(logSpy.mock.calls[0][0]).toBe(
-			'lambda-cron: hour is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] hour is not provided in params default value is set to 0'
 		);
 		expect(logSpy.mock.calls[1][0]).toBe(
-			'lambda-cron: minute is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
 		);
-		expect(logSpy).toHaveBeenLastCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenLastCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { day: 'sunday' }, type: 'weekly' },
 		});
@@ -480,9 +480,9 @@ describe('Weekly Schedule', () => {
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		expect(logSpy.mock.calls).toHaveLength(2);
 		expect(logSpy.mock.calls[0][0]).toBe(
-			'lambda-cron: minute is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
 		);
-		expect(logSpy).toHaveBeenCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { day: 'sunday', hour: 2 }, type: 'weekly' },
 		});
@@ -501,9 +501,9 @@ describe('Weekly Schedule', () => {
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		expect(logSpy.mock.calls).toHaveLength(2);
 		expect(logSpy).toHaveBeenCalledWith(
-			'lambda-cron: hour is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] hour is not provided in params default value is set to 0'
 		);
-		expect(logSpy).toHaveBeenCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { day: 'sunday', minute: 2 }, type: 'weekly' },
 		});
@@ -520,7 +520,7 @@ describe('Weekly Schedule', () => {
 			},
 		});
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		expect(logSpy).toHaveBeenCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: {
 				params: { day: 'sunday', hour: 15, minute: 45 },
@@ -541,7 +541,7 @@ describe('monthly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Missing param: day is required for monthly schedule');
+		}).toThrow('[ERROR] [lambda-cron] Missing param: day is required for monthly schedule');
 	});
 
 	it('Invalid param: day must be number', () => {
@@ -554,7 +554,7 @@ describe('monthly Schedule', () => {
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		}).toThrow(
-			'Invalid param: day must be a number for monthly schedule between 1 and 31'
+			'[ERROR] [lambda-cron] Invalid param: day must be a whole number for monthly schedule between 1 and 31'
 		);
 	});
 
@@ -568,7 +568,7 @@ describe('monthly Schedule', () => {
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		}).toThrow(
-			'Invalid param: day must be a number for monthly schedule between 1 and 31'
+			'[ERROR] [lambda-cron] Invalid param: day must be a whole number for monthly schedule between 1 and 31'
 		);
 	});
 
@@ -582,7 +582,7 @@ describe('monthly Schedule', () => {
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		}).toThrow(
-			'Invalid param: day must be a number for monthly schedule between 1 and 31'
+			'[ERROR] [lambda-cron] Invalid param: day must be a whole number for monthly schedule between 1 and 31'
 		);
 	});
 
@@ -596,7 +596,7 @@ describe('monthly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: hour must be a number be between 0 and 24');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23');
 	});
 
 	it('Invalid param: hour less then 0', () => {
@@ -609,20 +609,20 @@ describe('monthly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: hour must be a number be between 0 and 24');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23');
 	});
 
-	it('Invalid param: hour greater than 24', () => {
+	it('Invalid param: hour greater than 23', () => {
 		const lambdaCron = getLambdaCronInstance({
 			type: 'monthly',
 			params: {
 				day: 2,
-				hour: 26,
+				hour: 24,
 			},
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: hour must be a number be between 0 and 24');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23');
 	});
 
 	it('Invalid param: minute is string', () => {
@@ -636,7 +636,7 @@ describe('monthly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: minute must be a number between 0 and 59');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59');
 	});
 
 	it('Invalid param: minute less than 0', () => {
@@ -650,7 +650,7 @@ describe('monthly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: minute must be a number between 0 and 59');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59');
 	});
 
 	it('Invalid param: minute greater than 59', () => {
@@ -664,7 +664,7 @@ describe('monthly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: minute must be a number between 0 and 59');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59');
 	});
 
 	it('Valid: hour and minute not provided', () => {
@@ -678,12 +678,12 @@ describe('monthly Schedule', () => {
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		expect(logSpy.mock.calls).toHaveLength(3);
 		expect(logSpy.mock.calls[0][0]).toBe(
-			'lambda-cron: hour is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] hour is not provided in params default value is set to 0'
 		);
 		expect(logSpy.mock.calls[1][0]).toBe(
-			'lambda-cron: minute is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
 		);
-		expect(logSpy).toHaveBeenLastCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenLastCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { day: 3 }, type: 'monthly' },
 		});
@@ -702,9 +702,9 @@ describe('monthly Schedule', () => {
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		expect(logSpy.mock.calls).toHaveLength(2);
 		expect(logSpy.mock.calls[0][0]).toBe(
-			'lambda-cron: minute is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
 		);
-		expect(logSpy).toHaveBeenLastCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenLastCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { day: 2, hour: 15 }, type: 'monthly' },
 		});
@@ -723,9 +723,9 @@ describe('monthly Schedule', () => {
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		expect(logSpy.mock.calls).toHaveLength(2);
 		expect(logSpy).toHaveBeenCalledWith(
-			'lambda-cron: hour is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] hour is not provided in params default value is set to 0'
 		);
-		expect(logSpy).toHaveBeenLastCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenLastCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { day: 12, minute: 34 }, type: 'monthly' },
 		});
@@ -744,7 +744,7 @@ describe('monthly Schedule', () => {
 
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 
-		expect(logSpy).toHaveBeenCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { day: 15, hour: 15, minute: 45 }, type: 'monthly' },
 		});
@@ -788,7 +788,7 @@ describe('monthly Schedule', () => {
 			{} as any
 		);
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		expect(logSpy).toHaveBeenCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { day: 16, hour: 16, minute: 16 }, type: 'monthly' },
 		});
@@ -806,7 +806,7 @@ describe('Yearly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Missing param: month is required for yearly schedule');
+		}).toThrow('[ERROR] [lambda-cron] Missing param: month is required for yearly schedule');
 	});
 
 	it('Invalid param: month must be number', () => {
@@ -818,7 +818,7 @@ describe('Yearly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: month must be a number between 1 and 12');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: month must be a whole number between 1 and 12');
 	});
 
 	it('Invalid param: month less than 1', () => {
@@ -830,7 +830,7 @@ describe('Yearly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: month must be a number between 1 and 12');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: month must be a whole number between 1 and 12');
 	});
 
 	it('Invalid param: month greater than 12', () => {
@@ -842,7 +842,7 @@ describe('Yearly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: month must be a number between 1 and 12');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: month must be a whole number between 1 and 12');
 	});
 
 	it('Invalid param: day must be a number', () => {
@@ -856,7 +856,7 @@ describe('Yearly Schedule', () => {
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		}).toThrow(
-			'Invalid param: day must be a number for yearly schedule between 1 and 31'
+			'[ERROR] [lambda-cron] Invalid param: day must be a whole number for yearly schedule between 1 and 31'
 		);
 	});
 
@@ -871,7 +871,7 @@ describe('Yearly Schedule', () => {
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		}).toThrow(
-			'Invalid param: day must be a number for yearly schedule between 1 and 31'
+			'[ERROR] [lambda-cron] Invalid param: day must be a whole number for yearly schedule between 1 and 31'
 		);
 	});
 
@@ -886,7 +886,7 @@ describe('Yearly Schedule', () => {
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		}).toThrow(
-			'Invalid param: day must be a number for yearly schedule between 1 and 31'
+			'[ERROR] [lambda-cron] Invalid param: day must be a whole number for yearly schedule between 1 and 31'
 		);
 	});
 
@@ -901,7 +901,7 @@ describe('Yearly Schedule', () => {
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		}).toThrow(
-			'Invalid param: day must be a number for yearly schedule between 1 and 31'
+			'[ERROR] [lambda-cron] Invalid param: day must be a whole number for yearly schedule between 1 and 31'
 		);
 	});
 
@@ -916,22 +916,22 @@ describe('Yearly Schedule', () => {
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		}).toThrow(
-			'Invalid param: day must be a number for yearly schedule between 1 and 30'
+			'[ERROR] [lambda-cron] Invalid param: day must be a whole number for yearly schedule between 1 and 30'
 		);
 	});
 
-	it('Invalid param: day greater than 28 in feb for non leap year', () => {
+	it('Invalid param: day greater than 29 in feb', () => {
 		const lambdaCron = getLambdaCronInstance({
 			type: 'yearly',
 			params: {
 				month: 2,
-				day: 32,
+				day: 30,
 			},
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		}).toThrow(
-			'Invalid param: day must be a number for yearly schedule between 1 and 28'
+			'[ERROR] [lambda-cron] Invalid param: day must be a whole number for yearly schedule between 1 and 29'
 		);
 	});
 
@@ -946,7 +946,7 @@ describe('Yearly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: hour must be a number be between 0 and 24');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23');
 	});
 
 	it('Invalid param: hour less then 0', () => {
@@ -960,21 +960,21 @@ describe('Yearly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: hour must be a number be between 0 and 24');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23');
 	});
 
-	it('Invalid param: hour greater than 24', () => {
+	it('Invalid param: hour greater than 23', () => {
 		const lambdaCron = getLambdaCronInstance({
 			type: 'yearly',
 			params: {
 				month: 2,
 				day: 2,
-				hour: 26,
+				hour: 24,
 			},
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: hour must be a number be between 0 and 24');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23');
 	});
 
 	it('Invalid param: minute is string', () => {
@@ -989,7 +989,7 @@ describe('Yearly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: minute must be a number between 0 and 59');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59');
 	});
 
 	it('Invalid param: minute less than 0', () => {
@@ -1004,7 +1004,7 @@ describe('Yearly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: minute must be a number between 0 and 59');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59');
 	});
 
 	it('Invalid param: minute greater than 59', () => {
@@ -1019,7 +1019,7 @@ describe('Yearly Schedule', () => {
 		});
 		expect(() => {
 			lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		}).toThrow('Invalid param: minute must be a number between 0 and 59');
+		}).toThrow('[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59');
 	});
 
 	it('Valid: day, hour and minute not provided', () => {
@@ -1033,15 +1033,15 @@ describe('Yearly Schedule', () => {
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		expect(logSpy.mock.calls).toHaveLength(4);
 		expect(logSpy.mock.calls[0][0]).toBe(
-			'day is not provided in params default value is set to 1st day of the month'
+			'[INFO] [lambda-cron] day is not provided in params default value is set to 1st day of the month'
 		);
 		expect(logSpy.mock.calls[1][0]).toBe(
-			'lambda-cron: hour is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] hour is not provided in params default value is set to 0'
 		);
 		expect(logSpy.mock.calls[2][0]).toBe(
-			'lambda-cron: minute is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
 		);
-		expect(logSpy).toHaveBeenLastCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenLastCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { month: 2 }, type: 'yearly' },
 		});
@@ -1059,12 +1059,12 @@ describe('Yearly Schedule', () => {
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		expect(logSpy.mock.calls).toHaveLength(3);
 		expect(logSpy.mock.calls[0][0]).toBe(
-			'day is not provided in params default value is set to 1st day of the month'
+			'[INFO] [lambda-cron] day is not provided in params default value is set to 1st day of the month'
 		);
 		expect(logSpy.mock.calls[1][0]).toBe(
-			'lambda-cron: hour is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] hour is not provided in params default value is set to 0'
 		);
-		expect(logSpy).toHaveBeenLastCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenLastCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { month: 2, minute: 3 }, type: 'yearly' },
 		});
@@ -1082,12 +1082,12 @@ describe('Yearly Schedule', () => {
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		expect(logSpy.mock.calls).toHaveLength(3);
 		expect(logSpy.mock.calls[0][0]).toBe(
-			'day is not provided in params default value is set to 1st day of the month'
+			'[INFO] [lambda-cron] day is not provided in params default value is set to 1st day of the month'
 		);
 		expect(logSpy.mock.calls[1][0]).toBe(
-			'lambda-cron: minute is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
 		);
-		expect(logSpy).toHaveBeenLastCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenLastCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { month: 2, hour: 3 }, type: 'yearly' },
 		});
@@ -1106,10 +1106,10 @@ describe('Yearly Schedule', () => {
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		expect(logSpy.mock.calls).toHaveLength(2);
 		expect(logSpy.mock.calls[0][0]).toBe(
-			'day is not provided in params default value is set to 1st day of the month'
+			'[INFO] [lambda-cron] day is not provided in params default value is set to 1st day of the month'
 		);
 
-		expect(logSpy).toHaveBeenLastCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenLastCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { month: 2, hour: 3, minute: 10 }, type: 'yearly' },
 		});
@@ -1127,12 +1127,12 @@ describe('Yearly Schedule', () => {
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		expect(logSpy.mock.calls).toHaveLength(3);
 		expect(logSpy.mock.calls[0][0]).toBe(
-			'lambda-cron: hour is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] hour is not provided in params default value is set to 0'
 		);
 		expect(logSpy.mock.calls[1][0]).toBe(
-			'lambda-cron: minute is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
 		);
-		expect(logSpy).toHaveBeenLastCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenLastCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { month: 2, day: 3 }, type: 'yearly' },
 		});
@@ -1152,9 +1152,9 @@ describe('Yearly Schedule', () => {
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		expect(logSpy.mock.calls).toHaveLength(2);
 		expect(logSpy).toHaveBeenCalledWith(
-			'lambda-cron: hour is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] hour is not provided in params default value is set to 0'
 		);
-		expect(logSpy).toHaveBeenLastCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenLastCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { month: 2, day: 12, minute: 34 }, type: 'yearly' },
 		});
@@ -1174,15 +1174,15 @@ describe('Yearly Schedule', () => {
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 		expect(logSpy.mock.calls).toHaveLength(2);
 		expect(logSpy.mock.calls[0][0]).toBe(
-			'lambda-cron: minute is not provided in params default value is set to 0'
+			'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
 		);
-		expect(logSpy).toHaveBeenLastCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenLastCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: { params: { month: 2, day: 2, hour: 15 }, type: 'yearly' },
 		});
 	});
 
-	it('Valid: Every 29th feb at 15:45 of a leap year', () => {
+	it('Valid: Every 29th feb at 15:45 in any year', () => {
 		const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
 
 		const lambdaCron = getLambdaCronInstance({
@@ -1194,12 +1194,9 @@ describe('Yearly Schedule', () => {
 				minute: 45,
 			},
 		});
-		lambdaCron.isLeapYear = jest.fn().mockImplementationOnce(() => {
-			return true;
-		});
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
 
-		expect(logSpy).toHaveBeenCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: {
 				type: 'yearly',
@@ -1247,7 +1244,7 @@ describe('Yearly Schedule', () => {
 			{} as any
 		);
 		lambdaCron.hooks[BEFORE_PACKAGE_HOOK]();
-		expect(logSpy).toHaveBeenCalledWith('lambda-cron: scheduled cron for: ', {
+		expect(logSpy).toHaveBeenCalledWith('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: 'hello',
 			schedule: {
 				params: { month: 2, day: 16, hour: 16, minute: 16 },
@@ -1258,31 +1255,114 @@ describe('Yearly Schedule', () => {
 });
 
 describe('Leap year', () => {
-	it('Valid: 2000 is a Leap Year', () => {
+	it.each([
+		{ year: 2000, expected: true },
+		{ year: 2024, expected: true },
+		{ year: 1000, expected: false },
+		{ year: 2025, expected: false },
+	])('isLeapYear($year) returns $expected', ({ year, expected }) => {
 		const lambdaCron = getLambdaCronInstance();
 
-		const result = lambdaCron.isLeapYear(2000);
-		expect(result).toBe(true);
+		expect(lambdaCron.isLeapYear(year)).toBe(expected);
+	});
+});
+
+describe('Generated schedule', () => {
+	const getRate = (schedule: any) => {
+		jest.spyOn(console, 'log').mockImplementation(() => {});
+		const [event] = getLambdaCronInstance().getScheduleEvent({ schedule });
+		return (event.schedule as { rate: string[] }).rate[0];
+	};
+
+	it.each([
+		{ unit: 'minutes', duration: 1, expected: 'rate(1 minute)' },
+		{ unit: 'hours', duration: 1, expected: 'rate(1 hour)' },
+		{ unit: 'days', duration: 1, expected: 'rate(1 day)' },
+		{ unit: 'hours', duration: 2, expected: 'rate(2 hours)' },
+	])('$duration $unit gives $expected', ({ unit, duration, expected }) => {
+		expect(getRate({ type: 'interval', params: { unit, duration } })).toBe(
+			expected
+		);
 	});
 
-	it('Valid: 2024 is a Leap Year', () => {
-		const lambdaCron = getLambdaCronInstance();
-
-		const result = lambdaCron.isLeapYear(2024);
-		expect(result).toBe(true);
+	it.each([
+		{ type: CrontType.interval, params: { unit: 'days', duration: 2 }, expected: 'rate(2 days)' },
+		{ type: CrontType.daily, params: { hour: 23, minute: 59 }, expected: 'cron(59 23 * * ? *)' },
+		{ type: CrontType.weekly, params: { day: 'sunday', hour: 0 }, expected: 'cron(0 0 ? * 1 *)' },
+		{ type: CrontType.monthly, params: { day: 31 }, expected: 'cron(0 0 31 * ? *)' },
+		{ type: CrontType.yearly, params: { month: 2, day: 29 }, expected: 'cron(0 0 29 2 ? *)' },
+	])('CrontType.$type gives $expected', ({ type, params, expected }) => {
+		expect(getRate({ type, params })).toBe(expected);
 	});
 
-	it('Valid: 1000 is not a Leap Year', () => {
-		const lambdaCron = getLambdaCronInstance();
-
-		const result = lambdaCron.isLeapYear(1000);
-		expect(result).toBe(false);
+	it.each([
+		{ type: 'interval', params: { unit: 'minutes', duration: -5 }, message: 'interval duration must be a whole number greater than 0' },
+		{ type: 'interval', params: { unit: 'minutes', duration: 0 }, message: 'interval duration must be a whole number greater than 0' },
+		{ type: 'interval', params: { unit: 'minutes', duration: 0.5 }, message: 'interval duration must be a whole number greater than 0' },
+		{ type: 'daily', params: { hour: 2.5 }, message: 'hour must be a whole number between 0 and 23' },
+		{ type: 'weekly', params: { day: 'sunday', hour: '' }, message: 'hour must be a whole number between 0 and 23' },
+		{ type: 'monthly', params: { day: 1.5 }, message: 'day must be a whole number for monthly schedule between 1 and 31' },
+		{ type: 'yearly', params: { month: 1.5 }, message: 'month must be a whole number between 1 and 12' },
+	])('$type with $params is rejected', ({ type, params, message }) => {
+		expect(() => getRate({ type, params })).toThrow(
+			`[ERROR] [lambda-cron] Invalid param: ${message}`
+		);
 	});
 
-	it('Valid: 2025 is not a Leap Year', () => {
-		const lambdaCron = getLambdaCronInstance();
+	it.each([
+		{ schedule: { type: 'interval' }, message: 'Missing param: both "unit", "duration" are required' },
+		{ schedule: { type: 'daily' }, message: 'Missing param: hour is required' },
+		{ schedule: { type: 'weekly' }, message: 'Missing param: day is required' },
+		{ schedule: { type: 'monthly', params: null }, message: 'Missing param: day is required' },
+		{ schedule: { type: 'yearly' }, message: 'Missing param: month is required' },
+		{ schedule: { type: 'daily', params: 'hour' }, message: 'Invalid param: params must be an object' },
+		{ schedule: { params: { hour: 1 } }, message: 'Invalid schedule type' },
+	])('incomplete config $schedule is rejected', ({ schedule, message }) => {
+		expect(() => getRate(schedule)).toThrow(`[ERROR] [lambda-cron] ${message}`);
+	});
+});
 
-		const result = lambdaCron.isLeapYear(100);
-		expect(result).toBe(false);
+describe('Service config', () => {
+	const getInstance = (service: any) =>
+		new LambdaCronJobs(
+			{
+				service: { provider: { name: 'aws', stage: 'dev' }, ...service },
+				getProvider: () => ({ name: 'aws' }),
+			} as any,
+			{} as any
+		);
+	const pluginConfig = (config: any) => ({ 'lambda-cron': { dev: config } });
+	const schedule = { type: 'daily', params: { hour: 1 } };
+
+	it.each([undefined, null, {}])('custom section is %p', (custom) => {
+		const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+
+		getInstance({ custom }).hooks[BEFORE_PACKAGE_HOOK]();
+		expect(logSpy).toHaveBeenLastCalledWith(
+			'[INFO] [lambda-cron] No cron job configurations found for stage dev'
+		);
+	});
+
+	it.each([{ hello: {} }, undefined])(
+		'configured function is missing from functions: %p',
+		(functions) => {
+			const lambdaCron = getInstance({
+				custom: pluginConfig({ helo: { schedule } }),
+				functions,
+			});
+			expect(() => lambdaCron.hooks[BEFORE_PACKAGE_HOOK]()).toThrow(
+				'[ERROR] [lambda-cron] function "helo" is not defined in the service'
+			);
+		}
+	);
+
+	it('function has no cron config', () => {
+		const lambdaCron = getInstance({
+			custom: pluginConfig({ hello: null }),
+			functions: { hello: {} },
+		});
+		expect(() => lambdaCron.hooks[BEFORE_PACKAGE_HOOK]()).toThrow(
+			'[ERROR] [lambda-cron] schedule can not be empty'
+		);
 	});
 });

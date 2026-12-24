@@ -102,8 +102,8 @@ custom:
 
 With a `daily` schedule, you can run a job at a specific time of the day.
 
-- **`hour`**: _`required`_ - Hour of the day in 24-hour format.
-- **`minute`**: _`optional`_ - Minute of the hour (1-59). Defaults to `0` if not provided.
+- **`hour`**: _`required`_ - Hour of the day in 24-hour format, 0-23.
+- **`minute`**: _`optional`_ - Minute of the hour (0-59). Defaults to `0` if not provided.
 
 ```typescript
 {
@@ -130,7 +130,7 @@ schedule:
 With a `weekly` schedule, you can run a job on a specific day of the week at a specified time.
 
 - **`day`**: _`required`_ - The day of the week (e.g., `sunday`, `monday`).
-- **`hour`**: _`optional`_ - Hour of the day in 24-hour format (defaults to 0).
+- **`hour`**: _`optional`_ - Hour of the day in 24-hour format, 0-23 (defaults to 0).
 - **`minute`**: _`optional`_ - Minute of the hour (defaults to 0).
 
 ```yaml
@@ -147,7 +147,7 @@ schedule:
 With a `monthly` schedule, you can run a job on a specific day of the month at a specified time.
 
 - **`day`**: _`required`_ - Day of the month (1-31).
-- **`hour`**: _`optional`_ - Hour of the day in 24-hour format (defaults to 0).
+- **`hour`**: _`optional`_ - Hour of the day in 24-hour format, 0-23 (defaults to 0).
 - **`minute`**: _`optional`_ - Minute of the hour (defaults to 0).
 
 ```yaml
@@ -165,7 +165,7 @@ With a `yearly` schedule, you can run a job on a specific day of the year at a s
 
 - **`month`**: _`required`_ - Month of the year (1-12).
 - **`day`**: _`optional`_ - Day of the month 1-31. (defaults to 1)
-- **`hour`**: _`optional`_ - Hour of the day in 24-hour format (defaults to 0).
+- **`hour`**: _`optional`_ - Hour of the day in 24-hour format, 0-23 (defaults to 0).
 - **`minute`**: _`optional`_ - Minute of the hour (defaults to 0).
 
 ```yaml
@@ -203,7 +203,7 @@ Below is an example of how to configure the `lambda-cron` plugin for the `dev` s
           schedule: {
             type: 'interval',
             params: {
-              unit: 'minute',
+              unit: 'minutes',
               duration: 2,
             },
           },

@@ -23,14 +23,15 @@ interface Hooks {
 	[key: string]: () => void;
 }
 export enum CrontType {
-	'daily',
-	'interval',
-	'monthly',
-	'weekly',
+	daily = 'daily',
+	interval = 'interval',
+	monthly = 'monthly',
+	weekly = 'weekly',
+	yearly = 'yearly',
 }
 interface CronScheduleBase {
 	type: CrontType;
-	params: Interval | Daily | Weekly | Monthly;
+	params: Interval | Daily | Weekly | Monthly | Yearly;
 }
 
 interface Interval {
@@ -56,7 +57,7 @@ interface Monthly {
 
 interface Yearly {
 	month: number;
-	day: number;
+	day?: number;
 	hour?: number;
 	minute?: number;
 }
@@ -82,6 +83,11 @@ const DAYS = new Map([
 	['saturday', 7],
 ]);
 
+const isWholeNumber = (value: unknown, min: number, max: number): boolean =>
+	Number.isInteger(value) &&
+	(value as number) >= min &&
+	(value as number) <= max;
+
 export default class LambdaCronJobs {
 	functions: Functions;
 	service: any;
@@ -97,28 +103,27 @@ export default class LambdaCronJobs {
 		this.stage = options?.stage ?? this.service.provider?.stage;
 		this.provider = serverless.getProvider('aws');
 
-		if ('custom' in this.service && CONFIG_KEY in this.service.custom)
-			this.pluginConfig = this.service.custom[CONFIG_KEY];
-		else this.pluginConfig = undefined as unknown as PluginConfiguration;
+		// custom is undefined when the service has no custom section
+		this.pluginConfig = this.service?.custom?.[CONFIG_KEY];
 
 		this.hooks = {
 			[BEFORE_PACKAGE_HOOK]: () => this.beforePackage(),
 		};
 	}
 
-	private hasCronJobs() {
+	private hasCronJobs(): boolean {
 		return !!(this.pluginConfig && this.stage in this.pluginConfig);
 	}
 
-	private getStageConfig() {
+	private getStageConfig(): void {
 		this.config = this.pluginConfig[this.stage];
 	}
 
-	private beforePackage() {
+	private beforePackage(): void {
 		try {
 			if (!this.hasCronJobs()) {
 				console.log(
-					`lambda:cron: No cron job configurations found for stage ${this.stage}`
+					`[INFO] [lambda-cron] No cron job configurations found for stage ${this.stage}`
 				);
 				return;
 			}
@@ -136,87 +141,95 @@ export default class LambdaCronJobs {
 	private addCronSchedule(
 		functionName: string,
 		cronJobConfig: PluginConfigurationObject
-	) {
-		const currentFunction = this.functions[functionName];
-		currentFunction.events = currentFunction?.events ?? [];
+	): void {
+		const currentFunction = this.functions?.[functionName];
+		if (!currentFunction)
+			throw new Error(
+				`[ERROR] [lambda-cron] function "${functionName}" is not defined in the service`
+			);
+		currentFunction.events = currentFunction.events ?? [];
 		const cronSchedules: Aws.Event[] = this.getScheduleEvent(cronJobConfig);
 		// Added scheduled event to lambda
 		currentFunction.events = [...currentFunction.events, ...cronSchedules];
-		console.log('lambda-cron: scheduled cron for: ', {
+		console.log('[INFO] [lambda-cron] scheduled cron for: ', {
 			function: functionName,
 			schedule: cronJobConfig.schedule,
 		});
 	}
 
-	public getScheduleEvent(cronJobConfig: PluginConfigurationObject) {
+	public getScheduleEvent(cronJobConfig: PluginConfigurationObject): Aws.Event[] {
 		return [
 			{
 				schedule: {
-					rate: [this.schedule(cronJobConfig.schedule)],
+					rate: [this.schedule(cronJobConfig?.schedule)],
 					input: cronJobConfig?.input,
 				},
 			},
 		];
 	}
 
-	private schedule(schedule: CronScheduleBase) {
-		if (!schedule) throw new Error('schedule can not be empty');
-		const schedueType = schedule.type.toString();
-		switch (schedueType) {
-			case 'interval':
-				return this.scheduleInterval(schedule.params as Interval);
-			case 'daily':
-				return this.scheduleDaily(schedule.params as Daily);
-			case 'weekly':
-				return this.scheduleWeekly(schedule.params as Weekly);
-			case 'monthly':
-				return this.scheduleMonthly(schedule.params as Monthly);
-			case 'yearly':
-				return this.scheduleYearly(schedule.params as Yearly);
+	private schedule(schedule: CronScheduleBase): string {
+		if (!schedule) throw new Error('[ERROR] [lambda-cron] schedule can not be empty');
+		const params = schedule.params ?? {};
+		if (typeof params != 'object')
+			throw new Error('[ERROR] [lambda-cron] Invalid param: params must be an object');
+
+		switch (schedule.type) {
+			case CrontType.interval:
+				return this.scheduleInterval(params as Interval);
+			case CrontType.daily:
+				return this.scheduleDaily(params as Daily);
+			case CrontType.weekly:
+				return this.scheduleWeekly(params as Weekly);
+			case CrontType.monthly:
+				return this.scheduleMonthly(params as Monthly);
+			case CrontType.yearly:
+				return this.scheduleYearly(params as Yearly);
 			default:
 				throw new Error(
-					'Invalid schedule type: cron can be scheduled with only given types: "interval", "daily", "weekly", "monthly".'
+					'[ERROR] [lambda-cron] Invalid schedule type: cron can be scheduled with only given types: "interval", "daily", "weekly", "monthly", "yearly".'
 				);
 		}
 	}
 
-	private scheduleInterval(interval: Interval) {
-		if (!interval?.unit || !interval?.duration)
+	private scheduleInterval(interval: Interval): string {
+		if (!interval.unit || interval.duration == null)
 			throw new Error(
-				'Missing param: both "unit", "duration" are required for interval schedule'
+				'[ERROR] [lambda-cron] Missing param: both "unit", "duration" are required for interval schedule'
 			);
 		else if (typeof interval.unit != 'string')
-			throw new Error('Invalid param: interval unit must be a string');
+			throw new Error('[ERROR] [lambda-cron] Invalid param: interval unit must be a string');
 		else if (!ALLOWED_INTERVAL_UNIT.includes(interval.unit))
 			throw new Error(
-				'Invalid param: Invalid unit provided. Valid units are: ' +
+				'[ERROR] [lambda-cron] Invalid param: Invalid unit provided. Valid units are: ' +
 					ALLOWED_INTERVAL_UNIT.toString().replaceAll(',', ', ')
 			);
-		else if (typeof interval.duration != 'number')
-			throw new Error('Invalid param: interval duration must be a number');
+		else if (!isWholeNumber(interval.duration, 1, Number.MAX_SAFE_INTEGER))
+			throw new Error(
+				'[ERROR] [lambda-cron] Invalid param: interval duration must be a whole number greater than 0'
+			);
 
-		return `rate(${interval.duration} ${interval.unit})`;
+		// AWS requires the singular unit when the value is 1, e.g. rate(1 hour)
+		const unit =
+			interval.duration == 1 ? interval.unit.slice(0, -1) : interval.unit;
+		return `rate(${interval.duration} ${unit})`;
 	}
 
-	private scheduleDaily(daily: Daily) {
+	private scheduleDaily(daily: Daily): string {
 		if (!('hour' in daily))
-			throw new Error('Missing param: hour is required for daily schedule');
-		else if (typeof daily.hour != 'number' || daily.hour < 0 || daily.hour > 24)
+			throw new Error('[ERROR] [lambda-cron] Missing param: hour is required for daily schedule');
+		else if (!isWholeNumber(daily.hour, 0, 23))
 			throw new Error(
-				'Invalid param: hour must be a number be between 0 and 24'
+				'[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23'
 			);
-		else if (daily.minute) {
-			if (
-				typeof daily.minute != 'number' ||
-				daily.minute < 0 ||
-				daily.minute > 59
-			)
+		else if (daily.minute != null) {
+			if (!isWholeNumber(daily.minute, 0, 59))
 				throw new Error(
-					'Invalid param: minute must be a number between 0 and 59'
+					'[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59'
 				);
 		} else {
 			console.log(
-				'lambda-cron: minute is not provided in params default value is set to 0'
+				'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
 			);
 		}
 
@@ -225,41 +238,37 @@ export default class LambdaCronJobs {
 		return `cron(${minutes} ${hours} * * ? *)`;
 	}
 
-	private scheduleWeekly(weekly: Weekly) {
+	private scheduleWeekly(weekly: Weekly): string {
 		if (!weekly?.day)
-			throw new Error('Missing param: day is required for weekly schedule');
+			throw new Error('[ERROR] [lambda-cron] Missing param: day is required for weekly schedule');
 
 		if (typeof weekly.day != 'string')
-			throw new Error('Invalid param: day must be a string');
+			throw new Error('[ERROR] [lambda-cron] Invalid param: day must be a string');
 
 		if (!ALLOWED_DAYS.includes(weekly.day.toLowerCase()))
 			throw new Error(
-				'Invalid param: invalid day passed. Allowed values are: ' +
+				'[ERROR] [lambda-cron] Invalid param: invalid day passed. Allowed values are: ' +
 					ALLOWED_DAYS.toString().replaceAll(',', ', ')
 			);
 
-		if (weekly.hour) {
-			if (typeof weekly.hour != 'number' || weekly.hour < 0 || weekly.hour > 24)
+		if (weekly.hour != null) {
+			if (!isWholeNumber(weekly.hour, 0, 23))
 				throw new Error(
-					'Invalid param: hour must be a number be between 0 and 24'
+					'[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23'
 				);
 		} else
 			console.log(
-				'lambda-cron: hour is not provided in params default value is set to 0'
+				'[INFO] [lambda-cron] hour is not provided in params default value is set to 0'
 			);
 
-		if (weekly.minute) {
-			if (
-				typeof weekly.minute != 'number' ||
-				weekly.minute < 0 ||
-				weekly.minute > 59
-			)
+		if (weekly.minute != null) {
+			if (!isWholeNumber(weekly.minute, 0, 59))
 				throw new Error(
-					'Invalid param: minute must be a number between 0 and 59'
+					'[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59'
 				);
 		} else
 			console.log(
-				'lambda-cron: minute is not provided in params default value is set to 0'
+				'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
 			);
 
 		const day = weekly.day.toLowerCase();
@@ -268,41 +277,33 @@ export default class LambdaCronJobs {
 		return `cron(${minutes} ${hours} ? * ${DAYS.get(day)} *)`;
 	}
 
-	private scheduleMonthly(monthly: Monthly) {
+	private scheduleMonthly(monthly: Monthly): string {
 		if (!('day' in monthly))
-			throw new Error('Missing param: day is required for monthly schedule');
+			throw new Error('[ERROR] [lambda-cron] Missing param: day is required for monthly schedule');
 
-		if (typeof monthly.day != 'number' || monthly.day < 1 || monthly.day > 31)
+		if (!isWholeNumber(monthly.day, 1, 31))
 			throw new Error(
-				'Invalid param: day must be a number for monthly schedule between 1 and 31'
+				'[ERROR] [lambda-cron] Invalid param: day must be a whole number for monthly schedule between 1 and 31'
 			);
 
-		if (monthly?.hour) {
-			if (
-				typeof monthly.hour != 'number' ||
-				monthly.hour < 0 ||
-				monthly.hour > 24
-			)
+		if (monthly.hour != null) {
+			if (!isWholeNumber(monthly.hour, 0, 23))
 				throw new Error(
-					'Invalid param: hour must be a number be between 0 and 24'
+					'[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23'
 				);
 		} else
 			console.log(
-				'lambda-cron: hour is not provided in params default value is set to 0'
+				'[INFO] [lambda-cron] hour is not provided in params default value is set to 0'
 			);
 
-		if (monthly.minute) {
-			if (
-				typeof monthly.minute != 'number' ||
-				monthly.minute < 0 ||
-				monthly.minute > 59
-			)
+		if (monthly.minute != null) {
+			if (!isWholeNumber(monthly.minute, 0, 59))
 				throw new Error(
-					'Invalid param: minute must be a number between 0 and 59'
+					'[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59'
 				);
 		} else
 			console.log(
-				'lambda-cron: minute is not provided in params default value is set to 0'
+				'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
 			);
 
 		const day = monthly.day;
@@ -311,52 +312,44 @@ export default class LambdaCronJobs {
 		return `cron(${minutes} ${hours} ${day} * ? *)`;
 	}
 
-	private scheduleYearly(yearly: Yearly) {
+	private scheduleYearly(yearly: Yearly): string {
 		if (!('month' in yearly))
-			throw new Error('Missing param: month is required for yearly schedule');
+			throw new Error('[ERROR] [lambda-cron] Missing param: month is required for yearly schedule');
 
 		const MONTH = yearly.month;
 
-		if (typeof MONTH != 'number' || MONTH < 1 || MONTH > 12)
-			throw new Error('Invalid param: month must be a number between 1 and 12');
+		if (!isWholeNumber(MONTH, 1, 12))
+			throw new Error('[ERROR] [lambda-cron] Invalid param: month must be a whole number between 1 and 12');
 
-		if (yearly?.day || yearly.day == 0) {
+		if (yearly.day != null) {
 			const maxDays = this.getMaxDays(yearly.month);
-			if (
-				typeof yearly.day != 'number' ||
-				yearly.day < 1 ||
-				yearly.day > maxDays
-			)
+			if (!isWholeNumber(yearly.day, 1, maxDays))
 				throw new Error(
-					`Invalid param: day must be a number for yearly schedule between 1 and ${maxDays}`
+					`[ERROR] [lambda-cron] Invalid param: day must be a whole number for yearly schedule between 1 and ${maxDays}`
 				);
 		} else
 			console.log(
-				'day is not provided in params default value is set to 1st day of the month'
+				'[INFO] [lambda-cron] day is not provided in params default value is set to 1st day of the month'
 			);
 
-		if (yearly?.hour) {
-			if (typeof yearly.hour != 'number' || yearly.hour < 0 || yearly.hour > 24)
+		if (yearly.hour != null) {
+			if (!isWholeNumber(yearly.hour, 0, 23))
 				throw new Error(
-					'Invalid param: hour must be a number be between 0 and 24'
+					'[ERROR] [lambda-cron] Invalid param: hour must be a whole number between 0 and 23'
 				);
 		} else
 			console.log(
-				'lambda-cron: hour is not provided in params default value is set to 0'
+				'[INFO] [lambda-cron] hour is not provided in params default value is set to 0'
 			);
 
-		if (yearly.minute) {
-			if (
-				typeof yearly.minute != 'number' ||
-				yearly.minute < 0 ||
-				yearly.minute > 59
-			)
+		if (yearly.minute != null) {
+			if (!isWholeNumber(yearly.minute, 0, 59))
 				throw new Error(
-					'Invalid param: minute must be a number between 0 and 59'
+					'[ERROR] [lambda-cron] Invalid param: minute must be a whole number between 0 and 59'
 				);
 		} else
 			console.log(
-				'lambda-cron: minute is not provided in params default value is set to 0'
+				'[INFO] [lambda-cron] minute is not provided in params default value is set to 0'
 			);
 
 		const day = yearly?.day ?? 1;
@@ -369,7 +362,8 @@ export default class LambdaCronJobs {
 		let maxDays = 31;
 		switch (month) {
 			case 2:
-				maxDays = this.isLeapYear(new Date().getFullYear()) ? 29 : 28;
+				// The cron runs every year, so 29 is valid and only fires in leap years
+				maxDays = 29;
 				break;
 			case 4:
 			case 6:
@@ -381,7 +375,7 @@ export default class LambdaCronJobs {
 		return maxDays;
 	}
 
-	public isLeapYear(year: number) {
+	public isLeapYear(year: number): boolean {
 		return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
 	}
 }

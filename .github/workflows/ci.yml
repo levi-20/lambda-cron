@@ -1,5 +1,5 @@
 # @format
-name: build
+name: Build
 
 on:
   push:
@@ -26,7 +26,10 @@ jobs:
           node-version: 22
 
       - name: Install dependecies
-        run: npm ci
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck
+        run: npm run typecheck
 
       - name: Coverage
         run: npm run coverage
